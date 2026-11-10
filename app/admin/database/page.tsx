@@ -1,4 +1,4 @@
-import { Database, FileSpreadsheet, FileText } from "lucide-react";
+import { AlertCircle, Database, FileSpreadsheet, FileText, Search } from "lucide-react";
 
 import { AdminFrame } from "@/components/admin/admin-frame";
 import { Button } from "@/components/ui/button";
@@ -7,9 +7,9 @@ import { requirePermission } from "@/src/modules/auth/current-user";
 import { getApartmentDashboardData } from "@/src/modules/apartments/dashboard";
 import { searchGlobalFinancialData } from "@/src/modules/apartments/financial-profile";
 import { formatVietnamDateTime } from "@/src/modules/shared/utils/date-time";
+import { cn } from "@/lib/utils";
 import { ApartmentFinancialProfileView } from "./apartment-financial-profile";
 import { TransactionSearchResults } from "./transaction-search-results";
-import { Search } from "lucide-react";
 import { AutoSubmitMonthInput } from "@/components/admin/auto-submit-month-input";
 import { AutoSubmitSelect } from "@/components/admin/auto-submit-select";
 
@@ -48,6 +48,29 @@ function normalizeMonthInput(value: string | null | undefined) {
   return /^\d{4}-\d{2}$/.test(String(value || "")) ? String(value) : "";
 }
 
+type FeeNoticeApartment = {
+  code: string;
+  remainderAmount: number;
+  missingAmount: number;
+  unitFee: number;
+  chuHo: string | null;
+};
+
+type FeeNoticeGroup = {
+  lot: string;
+  apartments?: FeeNoticeApartment[];
+  apartmentCodes: string[];
+};
+
+type FeeNoticePartialApartment = {
+  code: string;
+  lot: string;
+  chuHo: string | null;
+  remainderAmount: number;
+  missingAmount: number;
+  unitFee: number;
+};
+
 function FeeNoticeList({
   options,
   selected,
@@ -58,7 +81,8 @@ function FeeNoticeList({
     key: string;
     label: string;
     count: number;
-    apartmentGroups: Array<{ lot: string; apartmentCodes: string[] }>;
+    apartmentGroups: FeeNoticeGroup[];
+    partialApartments?: FeeNoticePartialApartment[];
     noticePeriod: { label: string; paidThrough: string };
   } | null;
   selectedPeriod: string | null;
@@ -71,7 +95,7 @@ function FeeNoticeList({
         <div>
           <CardTitle>Lập danh sách thông báo thu phí</CardTitle>
           <CardDescription>
-            Lọc các căn đã đóng chính xác đến một tháng; không gồm căn đóng lẻ hoặc đã đóng vượt mốc.
+            Lọc các căn đã đóng đến một mốc tháng; không gồm căn đã đóng vượt mốc.
           </CardDescription>
         </div>
         <form action="/admin/database" className="flex flex-wrap items-end gap-3 ml-auto">
@@ -133,6 +157,61 @@ function FeeNoticeList({
             <strong className="mt-1 block text-lg">{formatNumber(selected.count)} căn</strong>
           </div>
         </div>
+
+        {selected.partialApartments && selected.partialApartments.length > 0 ? (
+          <div className="rounded-lg border border-amber-300 bg-amber-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 font-semibold text-amber-950">
+                <AlertCircle size={18} className="text-amber-600 shrink-0" />
+                <span>Danh sách căn có số dư đóng lẻ cần thu bù ({selected.partialApartments.length} căn)</span>
+              </div>
+              <span className="text-xs text-amber-800">
+                Đã đạt mốc đóng này, cần thu bổ sung phần thiếu cho kỳ tiếp theo
+              </span>
+            </div>
+            <div className="overflow-x-auto rounded-md border border-amber-200 bg-white">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-amber-200 bg-amber-100/50 text-xs font-semibold uppercase text-amber-900">
+                    <th className="py-2.5 px-3">Mã căn</th>
+                    <th className="py-2.5 px-3">Lô</th>
+                    <th className="py-2.5 px-3">Chủ hộ</th>
+                    <th className="py-2.5 px-3 text-right">Tiền dư hiện có</th>
+                    <th className="py-2.5 px-3 text-right">Đơn giá tháng</th>
+                    <th className="py-2.5 px-3 text-right">Cần thu bù</th>
+                    <th className="py-2.5 px-3 text-center">Chi tiết</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-amber-100">
+                  {selected.partialApartments.map((item) => (
+                    <tr key={item.code} className="hover:bg-amber-50/50">
+                      <td className="py-2.5 px-3 font-bold text-amber-950">{item.code}</td>
+                      <td className="py-2.5 px-3 text-amber-900">{item.lot}</td>
+                      <td className="py-2.5 px-3 text-slate-700">{item.chuHo || "-"}</td>
+                      <td className="py-2.5 px-3 text-right font-medium text-emerald-700">
+                        +{formatNumber(item.remainderAmount)} đ
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[var(--muted)]">
+                        {formatNumber(item.unitFee)} đ
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-bold text-red-600">
+                        -{formatNumber(item.missingAmount)} đ
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <Button asChild size="sm" variant="outline" className="h-7 text-xs bg-white border-amber-300 hover:bg-amber-100">
+                          <a href={`/admin/database?ma_can_tra_cuu=${encodeURIComponent(item.code)}`}>
+                            Tra cứu
+                          </a>
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+
         <div className="max-h-96 space-y-3 overflow-y-auto overscroll-contain rounded-lg border border-[var(--line)] bg-white p-3">
           {selected.apartmentGroups.map((group) => (
             <section className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3" key={group.lot}>
@@ -142,19 +221,170 @@ function FeeNoticeList({
                   {formatNumber(group.apartmentCodes.length)} căn
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10">
-                {group.apartmentCodes.map((code) => (
-                  <div
-                    className="rounded-md border border-[var(--line)] bg-white px-2 py-2 text-center text-sm font-semibold"
-                    key={code}
-                  >
-                    {code}
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+                {group.apartments ? (
+                  group.apartments.map((apt) => {
+                    const isPartial = apt.remainderAmount > 0;
+                    return (
+                      <div
+                        className={cn(
+                          "rounded-md border px-2 py-2 text-center text-sm transition-colors",
+                          isPartial
+                            ? "border-amber-400 bg-amber-50 text-amber-950 shadow-sm ring-1 ring-amber-300"
+                            : "border-[var(--line)] bg-white font-semibold"
+                        )}
+                        key={apt.code}
+                      >
+                        <div className="font-bold">{apt.code}</div>
+                        {isPartial ? (
+                          <div className="mt-1 text-[11px] leading-tight font-normal">
+                            <span className="text-emerald-700 font-semibold block">Dư +{formatNumber(apt.remainderAmount)} đ</span>
+                            <span className="text-red-600 font-bold block">Bù -{formatNumber(apt.missingAmount)} đ</span>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })
+                ) : (
+                  group.apartmentCodes.map((code) => (
+                    <div
+                      className="rounded-md border border-[var(--line)] bg-white px-2 py-2 text-center text-sm font-semibold"
+                      key={code}
+                    >
+                      {code}
+                    </div>
+                  ))
+                )}
               </div>
             </section>
           ))}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+type AllPartialApartmentItem = {
+  code: string;
+  lot: string;
+  chuHo: string | null;
+  paidThroughText: string;
+  resolvedMonth: number | null;
+  resolvedYear: number | null;
+  remainderAmount: number;
+  unitFee: number;
+  missingAmount: number;
+  targetMonthLabel: string;
+};
+
+function AllPartialApartmentsCard({
+  apartments = [],
+}: {
+  apartments?: AllPartialApartmentItem[];
+}) {
+  const totalCount = apartments.length;
+  const totalRemainder = apartments.reduce((acc, a) => acc + a.remainderAmount, 0);
+  const totalMissing = apartments.reduce((acc, a) => acc + a.missingAmount, 0);
+
+  return (
+    <Card className="bg-white/90">
+      <CardHeader className="gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-900">
+            <AlertCircle size={14} aria-hidden="true" className="text-amber-600" />
+            Theo dõi số dư dở dang
+          </div>
+          <CardTitle>Danh sách căn hộ có số dư tiền dở dang toàn tòa</CardTitle>
+          <CardDescription>
+            Tất cả căn hộ đang có số dư bảo lưu chưa đủ 1 tháng (cần đối chiếu và thu bù phần thiếu để hoàn thành tháng tiếp theo).
+          </CardDescription>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-900 border border-amber-300">
+            {formatNumber(totalCount)} căn có số dư
+          </span>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {totalCount === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface)] p-6 text-center text-sm text-[var(--muted)]">
+            Hiện không có căn hộ nào có số dư lẻ dở dang trên toàn tòa.
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+                <span className="text-[11px] font-semibold uppercase text-amber-900">Số căn có số dư</span>
+                <strong className="mt-1 block text-2xl text-amber-950">{formatNumber(totalCount)} căn</strong>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                <span className="text-[11px] font-semibold uppercase text-emerald-900">Tổng tiền dư hiện có</span>
+                <strong className="mt-1 block text-2xl text-emerald-700">+{formatNumber(totalRemainder)} đ</strong>
+              </div>
+              <div className="rounded-lg border border-red-200 bg-red-50/50 p-3">
+                <span className="text-[11px] font-semibold uppercase text-red-900">Tổng tiền cần thu bù</span>
+                <strong className="mt-1 block text-2xl text-red-600">-{formatNumber(totalMissing)} đ</strong>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-[var(--line)] bg-white">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--line)] bg-[var(--surface)] text-xs font-semibold uppercase text-[var(--muted)]">
+                    <th className="py-3 px-4">Mã căn</th>
+                    <th className="py-3 px-3">Lô</th>
+                    <th className="py-3 px-3">Chủ hộ</th>
+                    <th className="py-3 px-3">Đã đóng đủ đến</th>
+                    <th className="py-3 px-3 text-right">Tiền dư hiện có</th>
+                    <th className="py-3 px-3 text-right">Đơn giá tháng</th>
+                    <th className="py-3 px-3 text-right">Cần thu bù</th>
+                    <th className="py-3 px-3 text-center">Mục tiêu đóng</th>
+                    <th className="py-3 px-4 text-center">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {apartments.map((apt) => (
+                    <tr key={apt.code} className="hover:bg-amber-50/40 transition-colors">
+                      <td className="py-3 px-4 font-bold text-[var(--text)]">
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-950 border border-amber-200">
+                          {apt.code}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-medium text-[var(--muted)]">{apt.lot}</td>
+                      <td className="py-3 px-3 text-[var(--text)]">{apt.chuHo || "-"}</td>
+                      <td className="py-3 px-3 font-medium text-[var(--text)]">
+                        {apt.resolvedMonth && apt.resolvedYear
+                          ? `Hết T${apt.resolvedMonth}/${apt.resolvedYear}`
+                          : apt.paidThroughText}
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-emerald-700">
+                        +{formatNumber(apt.remainderAmount)} đ
+                      </td>
+                      <td className="py-3 px-3 text-right text-[var(--muted)]">
+                        {formatNumber(apt.unitFee)} đ
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-red-600">
+                        -{formatNumber(apt.missingAmount)} đ
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200">
+                          {apt.targetMonthLabel || "Kỳ tiếp theo"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+                          <a href={`/admin/database?ma_can_tra_cuu=${encodeURIComponent(apt.code)}`}>
+                            Tra cứu
+                          </a>
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -300,6 +530,10 @@ export default async function AdminDatabasePage({ searchParams }: DatabasePagePr
             ) : null}
           </CardContent>
         </Card>
+      </section>
+
+      <section className="mb-5">
+        <AllPartialApartmentsCard apartments={feeOverview.allPartialApartments} />
       </section>
 
       <section className="mb-5">

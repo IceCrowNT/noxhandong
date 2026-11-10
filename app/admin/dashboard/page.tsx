@@ -341,7 +341,7 @@ function FeeCompletionRing({
   const stats = [
     ["Kỳ hiện tại", periodLabel],
     ["Còn thiếu", `${formatNumber(notCompleted)} căn · ${remainingPercent.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`],
-    ["Đóng lẻ đã làm tròn", `${formatNumber(partialRounded)} căn`],
+    ["Có số dư dở dang", `${formatNumber(partialRounded)} căn`],
     ["Chưa có dữ liệu", `${formatNumber(noData)} căn`],
   ];
 
@@ -1430,7 +1430,7 @@ export default async function AdminDashboardPage({ searchParams }: DashboardPage
             </div>
           </CardHeader>
           <CardContent className="text-sm text-[var(--muted)]">
-            {formatNumber(feeOverview.partialRoundedCount)} căn lẻ tiền đã làm tròn xuống khi thống kê.
+            {formatNumber(feeOverview.partialRoundedCount)} căn có tiền dư dở dang (chưa đủ 1 tháng).
           </CardContent>
         </Card>
 
@@ -1479,7 +1479,7 @@ export default async function AdminDashboardPage({ searchParams }: DashboardPage
             <div>
               <CardTitle>Phân bố tháng đã đóng đến</CardTitle>
               <CardDescription>
-                Xem theo từng kỳ đã công khai; số lẻ được làm tròn xuống khi thống kê.
+                Xem theo từng kỳ đã công khai; căn có tiền dư tính theo mốc tháng đã hoàn thành.
               </CardDescription>
             </div>
             <FeePeriodControls

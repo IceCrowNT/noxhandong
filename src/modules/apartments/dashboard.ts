@@ -3,7 +3,11 @@ import {
   parsePublicLookupInput,
   publicFeeDisplayText,
 } from "@/src/modules/billing/fee-status";
-import { extractNumericPaidThrough, resolveRelativeMonth } from "@/src/modules/billing/paid-through";
+import {
+  extractCarryAmount,
+  extractNumericPaidThrough,
+  resolveRelativeMonth,
+} from "@/src/modules/billing/paid-through";
 import { normalizeApartmentCode } from "@/src/modules/shared/utils/text";
 import type { Prisma } from "@prisma/client";
 
@@ -455,6 +459,7 @@ async function getFeeOverview(
       exactPaidThroughOptions: [],
       selectedNoticeGroup: null,
       attentionRows: [],
+      allPartialApartments: [],
     };
   }
 
@@ -471,6 +476,8 @@ async function getFeeOverview(
         select: {
           ma_lo: true,
           toa_lo_goc: true,
+          loai_can: true,
+          chu_ho_ten_goc: true,
         },
       },
     },
@@ -493,9 +500,28 @@ async function getFeeOverview(
       label: string;
       month: number;
       year: number;
-      apartments: Array<{ code: string; lot: string }>;
+      apartments: Array<{
+        code: string;
+        lot: string;
+        remainderAmount: number;
+        missingAmount: number;
+        unitFee: number;
+        chuHo: string | null;
+      }>;
     }
   >();
+  const allPartialApartments: Array<{
+    code: string;
+    lot: string;
+    chuHo: string | null;
+    paidThroughText: string;
+    resolvedMonth: number | null;
+    resolvedYear: number | null;
+    remainderAmount: number;
+    unitFee: number;
+    missingAmount: number;
+    targetMonthLabel: string;
+  }> = [];
   const parsedFeeRows: Array<{
     maCan: string;
     paidThroughMonthIndex: number | null;
@@ -519,6 +545,37 @@ async function getFeeOverview(
     if (monthIndex === null) noDataCount += 1;
     if (paidThrough.isPartialPayment) partialRoundedCount += 1;
 
+    const payloadRecord = recordValue(row.payload_public_json);
+    const unitFee =
+      numericValue(payloadRecord?.unitFee) ?? (row.can_ho.loai_can === "LIEN_KE" ? 200000 : 250000);
+    const remainderAmount = extractCarryAmount(row.payload_public_json);
+    const missingAmount =
+      remainderAmount > 0 && unitFee > remainderAmount ? unitFee - remainderAmount : 0;
+
+    if (remainderAmount > 0) {
+      let targetMonthLabel = "";
+      if (paidThrough.resolvedMonth !== null && paidThrough.resolvedYear !== null) {
+        const nextM = paidThrough.resolvedMonth === 12 ? 1 : paidThrough.resolvedMonth + 1;
+        const nextY =
+          paidThrough.resolvedMonth === 12
+            ? paidThrough.resolvedYear + 1
+            : paidThrough.resolvedYear;
+        targetMonthLabel = `tháng ${nextM}/${nextY}`;
+      }
+      allPartialApartments.push({
+        code: row.ma_can,
+        lot: row.can_ho.toa_lo_goc || row.can_ho.ma_lo || "Chưa xác định",
+        chuHo: row.can_ho.chu_ho_ten_goc,
+        paidThroughText: paidThrough.displayText || paidThrough.label,
+        resolvedMonth: paidThrough.resolvedMonth,
+        resolvedYear: paidThrough.resolvedYear,
+        remainderAmount,
+        unitFee,
+        missingAmount,
+        targetMonthLabel,
+      });
+    }
+
     if (monthIndex !== null) {
       const existing = exactPaidThroughCounts.get(monthIndex);
       exactPaidThroughCounts.set(monthIndex, {
@@ -529,7 +586,6 @@ async function getFeeOverview(
     }
 
     if (
-      !paidThrough.isPartialPayment &&
       paidThrough.resolvedMonth !== null &&
       paidThrough.resolvedYear !== null
     ) {
@@ -544,6 +600,10 @@ async function getFeeOverview(
       exactGroup.apartments.push({
         code: row.ma_can,
         lot: row.can_ho.toa_lo_goc || row.can_ho.ma_lo || "Chưa xác định",
+        remainderAmount,
+        missingAmount,
+        unitFee,
+        chuHo: row.can_ho.chu_ho_ten_goc,
       });
       exactPaidThroughGroups.set(exactKey, exactGroup);
     }
@@ -701,23 +761,49 @@ async function getFeeOverview(
           label: selectedExactGroup.label,
           count: selectedExactGroup.apartments.length,
           apartmentGroups: Object.entries(
-            selectedExactGroup.apartments.reduce<Record<string, string[]>>((groups, apartment) => {
+            selectedExactGroup.apartments.reduce<
+              Record<
+                string,
+                Array<{
+                  code: string;
+                  remainderAmount: number;
+                  missingAmount: number;
+                  unitFee: number;
+                  chuHo: string | null;
+                }>
+              >
+            >((groups, apartment) => {
               groups[apartment.lot] ||= [];
-              groups[apartment.lot].push(apartment.code);
+              groups[apartment.lot].push(apartment);
               return groups;
             }, {}),
           )
             .sort(([left], [right]) => left.localeCompare(right, "vi-VN", { numeric: true }))
-            .map(([lot, apartmentCodes]) => ({
+            .map(([lot, apts]) => ({
               lot,
-              apartmentCodes: apartmentCodes.sort((a, b) => a.localeCompare(b, "vi-VN", { numeric: true })),
+              apartments: apts.sort((a, b) => a.code.localeCompare(b.code, "vi-VN", { numeric: true })),
+              apartmentCodes: apts.map((a) => a.code).sort((a, b) => a.localeCompare(b, "vi-VN", { numeric: true })),
             })),
+          partialApartments: selectedExactGroup.apartments
+            .filter((a) => a.remainderAmount > 0)
+            .map((a) => ({
+              code: a.code,
+              lot: a.lot,
+              chuHo: a.chuHo,
+              remainderAmount: a.remainderAmount,
+              missingAmount: a.missingAmount,
+              unitFee: a.unitFee,
+            }))
+            .sort((a, b) => a.code.localeCompare(b.code, "vi-VN", { numeric: true })),
           noticePeriod: {
             ...noticePeriodAfterPaidThrough(selectedExactGroup.month, selectedExactGroup.year),
             paidThrough: `${selectedExactGroup.year}-${String(selectedExactGroup.month).padStart(2, "0")}`,
           },
         }
       : null,
+    allPartialApartments: allPartialApartments.sort((a, b) =>
+      a.code.localeCompare(b.code, "vi-VN", { numeric: true }),
+    ),
     attentionRows: attentionRows.sort((a, b) => {
       if (a.kind !== b.kind) return a.kind === "POWER_CUT_SOON" ? -1 : 1;
       return a.ma_can.localeCompare(b.ma_can, "vi-VN", { numeric: true });
