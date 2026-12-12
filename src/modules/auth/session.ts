@@ -17,12 +17,11 @@ export function getAdminSessionMaxAgeSeconds() {
 
 function getSessionSecret() {
   const secret = process.env.ADMIN_SESSION_SECRET || process.env.NEXTAUTH_SECRET;
+  if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32 || /^change[-_]/i.test(secret))) {
+    throw new Error("Set ADMIN_SESSION_SECRET to a new random secret of at least 32 characters.");
+  }
   if (secret) {
     return secret;
-  }
-
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Missing ADMIN_SESSION_SECRET in production.");
   }
 
   return process.env.DATABASE_URL || "dev-session-secret-change-me";

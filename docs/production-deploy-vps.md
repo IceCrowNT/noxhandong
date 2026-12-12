@@ -70,6 +70,7 @@ npm run export:operations:xlsx
 Trong đó:
 
 - `prod:backup:postgres` dùng `pg_dump --format=custom`, phục hồi bằng `pg_restore`.
+- Trên Ubuntu, xem [Khôi phục media và sao lưu lên Google Drive lúc 02:00](backup-ubuntu-google-drive.md) để thiết lập rclone và systemd.
 - `export:operations:xlsx` xuất bản Excel vận hành gồm căn hộ, liên hệ đã duyệt, tài khoản quản trị không kèm hash mật khẩu, batch phí public hiện hành và lô nhập gần đây.
 - File Excel export vẫn là dữ liệu nhạy cảm nội bộ, không public và không gửi cho cư dân.
 

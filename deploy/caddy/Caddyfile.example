@@ -1,4 +1,4 @@
-noxhandong.com {
+noxhandong.vn {
   encode zstd gzip
 
   reverse_proxy 127.0.0.1:3000
@@ -10,6 +10,6 @@ noxhandong.com {
   }
 }
 
-www.noxhandong.com {
-  redir https://noxhandong.com{uri} permanent
+www.noxhandong.vn {
+  redir https://noxhandong.vn{uri} permanent
 }

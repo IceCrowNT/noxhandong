@@ -248,14 +248,14 @@ export async function GET(request: Request) {
     return new NextResponse(buffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="Bao_cao_thu_phi_${currentPeriodLabel}.xlsx"`,
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`Bao_cao_thu_phi_${currentPeriodLabel}.xlsx`)}`,
       },
     });
 
   } catch (error) {
     console.error("Lỗi xuất báo cáo phân bố:", error);
     return new NextResponse(
-      `Internal Server Error: ${error instanceof Error ? error.stack : String(error)}`,
+      "Không thể xuất báo cáo phân bố.",
       { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } }
     );
   }

@@ -16,6 +16,10 @@ if (!initialPassword) {
   throw new Error("Thiếu ADMIN_INITIAL_PASSWORD. Chạy: ADMIN_INITIAL_PASSWORD=... npm run seed:v2");
 }
 
+if (/^change[-_]/i.test(initialPassword)) {
+  throw new Error("Replace ADMIN_INITIAL_PASSWORD in .env before seeding.");
+}
+
 if (process.env.ADMIN_INITIAL_PHONE && !initialPhone) {
   throw new Error("ADMIN_INITIAL_PHONE không hợp lệ. Dùng dạng 0912345678 hoặc +84912345678.");
 }

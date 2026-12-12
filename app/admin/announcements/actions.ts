@@ -2,6 +2,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { publicUploadType } from "@/src/modules/shared/public-upload";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -10,8 +11,6 @@ import { prisma } from "@/src/modules/database";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const ANNOUNCEMENT_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "announcements");
-const ALLOWED_ATTACHMENT_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"]);
-const ALLOWED_ATTACHMENT_EXTENSIONS = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif"]);
 
 function getString(formData: FormData, name: string) {
   const value = formData.get(name);
@@ -35,11 +34,6 @@ function safeUrlFileName(value: string) {
   return `${slug || "announcement"}${extension}`;
 }
 
-function isAllowedAttachment(file: File) {
-  const extension = path.extname(file.name || "").toLowerCase();
-  return ALLOWED_ATTACHMENT_MIME_TYPES.has(file.type) || ALLOWED_ATTACHMENT_EXTENSIONS.has(extension);
-}
-
 export async function createAnnouncementAction(formData: FormData) {
   const account = await requirePermission("MANAGE_ANNOUNCEMENTS");
   const title = getString(formData, "title");
@@ -57,7 +51,8 @@ export async function createAnnouncementAction(formData: FormData) {
   let fileSize = null;
 
   if (file instanceof File && file.size > 0) {
-    if (!isAllowedAttachment(file)) {
+    mimeType = await publicUploadType(file, "attachment");
+    if (!mimeType) {
       redirect("/admin/announcements?error=unsupported_file");
     }
 
@@ -71,7 +66,6 @@ export async function createAnnouncementAction(formData: FormData) {
     const storedPath = path.join(ANNOUNCEMENT_UPLOAD_DIR, storedName);
     await writeFile(storedPath, Buffer.from(await file.arrayBuffer()));
     storedPathUrl = `/uploads/announcements/${storedName}`;
-    mimeType = file.type || null;
     fileSize = file.size;
   }
 

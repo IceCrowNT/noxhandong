@@ -2,6 +2,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { publicUploadType } from "@/src/modules/shared/public-upload";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
@@ -65,9 +66,10 @@ async function storeEvidenceFile(file: FormDataEntryValue | null, transactionId:
     redirect(`/admin/transactions/review?transactionId=${transactionId}&error=evidence_too_large`);
   }
 
+  const mimeType = await publicUploadType(file, "attachment");
+  if (!mimeType) redirect(`/admin/transactions/review?transactionId=${transactionId}&error=unsupported_file`);
   await mkdir(EVIDENCE_UPLOAD_DIR, { recursive: true });
   const originalName = safeFileName(file.name);
-  const mimeType = file.type || null;
   const fileSize = file.size;
   const storedName = `${new Date().toISOString().replace(/[:.]/g, "-")}-${transactionId}-${originalName}`;
   const storedPath = path.join(EVIDENCE_UPLOAD_DIR, storedName);

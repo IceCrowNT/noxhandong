@@ -775,7 +775,9 @@ function collectCandidates(normalizedDescription: string): ApartmentParseCandida
 
 export function parseApartmentCode(rawDescription: string): ApartmentParseResult {
   const normalizedDescription = normalizeFreeText(rawDescription);
-  const candidates = collectCandidates(normalizedDescription);
+  // Bank memos often omit the space between a room number and the payment verb.
+  const paymentBoundary = new RegExp(`(\\d)(?=${GLUED_PAYMENT_WORD_PATTERN}\\b)`, "g");
+  const candidates = collectCandidates(normalizedDescription.replace(paymentBoundary, "$1 "));
 
   if (candidates.length === 0) {
     return {

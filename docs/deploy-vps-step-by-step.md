@@ -1,5 +1,7 @@
 # Runbook deploy VPS production
 
+Khi chuyển sang VPS mới sau sự cố chèn script, thực hiện [quy trình khôi phục và nghiệm thu](./khoi-phuc-su-co-gtm.md) trước. Bản clone mới chỉ có dữ liệu khởi tạo. Quy trình Phase 2 bên dưới có bước ghi đè database trên VPS.
+
 ## Quy trinh deploy hien hanh - Phase 2
 
 Day la quy trinh chinh khi local DB dang la du lieu that/nguon chuan va VPS co the dang cu hon local.
@@ -47,7 +49,7 @@ cd C:\apps\noxh-an-dong
 npm ci
 npx prisma generate
 npm run build
-pg_restore --clean --if-exists --no-owner --dbname "postgresql://apartment_app:YGnNB1o3BDzYACVftixcBTabgarNJiecAa1!@localhost:5432/apartment_fee_reviewer" "C:\apps\noxh-an-dong\du-lieu.dump"
+pg_restore --clean --if-exists --no-owner --dbname "postgresql://apartment_app:CHANGE_STRONG_DB_PASSWORD@localhost:5432/apartment_fee_reviewer" "C:\apps\noxh-an-dong\du-lieu.dump"
 Start-Service noxh-an-dong
 ```
 
@@ -546,7 +548,7 @@ Nội dung:
 cd /d C:\apps\noxh-an-dong
 set NODE_ENV=production
 set PATH=C:\PostgreSQL\pgsql\bin;C:\Program Files\nodejs;C:\Users\Administrator\AppData\Roaming\npm;%PATH%
-node node_modules\next\dist\bin\next start -H 0.0.0.0 -p 3000
+node node_modules\next\dist\bin\next start -H 127.0.0.1 -p 3000
 ```
 
 Cài service:

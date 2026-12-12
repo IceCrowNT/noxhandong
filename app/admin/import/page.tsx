@@ -126,6 +126,7 @@ function statusMessage(params?: SearchParams) {
   if (params?.historicalError === "invalid_apartment") return "Mã căn bổ sung quá khứ không tồn tại trong DB.";
   if (params?.historicalError === "missing_evidence") return "Cần có ít nhất ghi chú xác minh hoặc file bằng chứng cho giao dịch quá khứ.";
   if (params?.historicalError === "file_too_large") return "File bằng chứng quá lớn. Giới hạn hiện tại là 15 MB.";
+  if (params?.historicalError === "unsupported_file") return "Chọn ảnh JPG, PNG, WEBP, GIF hoặc tài liệu PDF hợp lệ.";
   if (params?.historicalError === "create_failed") return "Không tạo được bổ sung giao dịch quá khứ.";
   return null;
 }

@@ -2,6 +2,7 @@
 
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
+import { publicUploadType } from "@/src/modules/shared/public-upload";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -58,6 +59,8 @@ async function storeHistoricalEvidenceFile(file: FormDataEntryValue | null) {
     redirect("/admin/import?historicalError=file_too_large");
   }
 
+  const mimeType = await publicUploadType(file, "attachment");
+  if (!mimeType) redirect("/admin/import?historicalError=unsupported_file");
   await mkdir(HISTORICAL_EVIDENCE_UPLOAD_DIR, { recursive: true });
   const originalName = safeFileName(file.name || "historical-evidence");
   const storedName = `${new Date().toISOString().replace(/[:.]/g, "-")}-${originalName}`;
@@ -68,7 +71,7 @@ async function storeHistoricalEvidenceFile(file: FormDataEntryValue | null) {
   return {
     publicPath: `/uploads/historical-supplements/${storedName}`,
     originalName,
-    mimeType: file.type || null,
+    mimeType,
     fileSize: file.size,
   };
 }

@@ -12,6 +12,9 @@
 *.prisma text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
 
 # Windows scripts should keep Windows line endings.
 *.ps1 text eol=crlf

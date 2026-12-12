@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { existsSync } from "node:fs";
 
 // Danh sách các loại file (MIME type) thường được upload
 const MIME_TYPES: Record<string, string> = {
@@ -11,6 +10,9 @@ const MIME_TYPES: Record<string, string> = {
   ".gif": "image/gif",
   ".webp": "image/webp",
   ".pdf": "application/pdf",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
   ".xls": "application/vnd.ms-excel",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ".doc": "application/msword",
@@ -29,25 +31,24 @@ export async function GET(
     }
 
     // Nối các đoạn URL lại với nhau (vd: ['evidence', 'file.jpg'] -> 'evidence/file.jpg')
-    const filePathSegment = pathArray.join("/");
+    if (pathArray.some(part => !part || part === "." || part === ".." || /[/:\\\x00]/.test(part))) {
+      return new NextResponse("Bad Request", { status: 400 });
+    }
     
     // Xác định thư mục uploads an toàn trong ổ cứng
     const UPLOADS_DIR = path.resolve(process.cwd(), "public", "uploads");
-    const targetPath = path.resolve(UPLOADS_DIR, filePathSegment);
+    const targetPath = await fs.realpath(path.join(UPLOADS_DIR, ...pathArray));
     
     // [BẢO MẬT] Chặn lỗ hổng Path Traversal (Tuyệt đối không cho truy cập ra ngoài thư mục uploads)
-    if (!targetPath.startsWith(UPLOADS_DIR)) {
+    const relative = path.relative(await fs.realpath(UPLOADS_DIR), targetPath);
+    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       return new NextResponse("Forbidden", { status: 403 });
-    }
-
-    // Kiểm tra file có tồn tại không
-    if (!existsSync(targetPath)) {
-      return new NextResponse("Not Found", { status: 404 });
     }
 
     // Xác định định dạng file để trả về đúng kiểu dữ liệu
     const ext = path.extname(targetPath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || "application/octet-stream";
+    const contentType = MIME_TYPES[ext];
+    if (!contentType) return new NextResponse("Not Found", { status: 404 });
 
     // Đọc nội dung file từ ổ cứng
     const fileBuffer = await fs.readFile(targetPath);
@@ -60,6 +61,9 @@ export async function GET(
       },
     });
   } catch (error) {
+    if (["ENOENT", "ENOTDIR", "EISDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
     console.error("[Upload Route] Lỗi phục vụ file tĩnh:", error);
     return new NextResponse("Internal Server Error", { status: 500 });
   }

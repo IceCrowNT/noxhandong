@@ -1,0 +1,17 @@
+[Unit]
+Description=Back up the apartment fee database and uploads to Google Drive
+Wants=network-online.target
+After=network-online.target postgresql.service
+RequiresMountsFor=/var/www/noxh-an-dong/public/uploads /var/www/noxh-an-dong/.local/admin-uploads
+
+[Service]
+Type=oneshot
+User=noxhandong
+WorkingDirectory=/var/www/noxh-an-dong
+EnvironmentFile=/etc/noxhandong/backup.env
+ExecStartPre=/usr/bin/test -n "${RCLONE_DEST}"
+ExecStartPre=/usr/bin/mountpoint -q /var/www/noxh-an-dong/public/uploads
+ExecStartPre=/usr/bin/mountpoint -q /var/www/noxh-an-dong/.local/admin-uploads
+ExecStart=/bin/bash scripts/production/backup-postgres.sh
+UMask=0077
+NoNewPrivileges=true

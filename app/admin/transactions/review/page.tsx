@@ -230,6 +230,7 @@ function notice(params: Awaited<ReviewPageProps["searchParams"]>) {
   if (params?.error === "already_public") return "Giao dịch này đã được đưa vào batch public, không sửa trực tiếp tại màn duyệt.";
   if (params?.error === "already_reviewed") return "Giao dịch đã hoàn tất xử lý. Hệ thống đã chặn thao tác lặp.";
   if (params?.error === "evidence_too_large") return "File bằng chứng quá lớn. Giới hạn hiện tại 8 MB.";
+  if (params?.error === "unsupported_file") return "Chọn ảnh JPG, PNG, WEBP, GIF hoặc tài liệu PDF hợp lệ.";
   if (params?.error) return "Không xử lý được thao tác. Kiểm tra lại dữ liệu nhập.";
   return null;
 }

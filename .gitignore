@@ -10,6 +10,7 @@ test-results
 .DS_Store
 .env
 .env.local
+.env.production
 .env.*.local
 db-sync/*.sql
 db-sync/*.dump

@@ -202,6 +202,7 @@ test("đối soát tháng hiển thị toàn bộ dòng trong khung cuộn và s
   await page.goto(`${baseURL}/admin/transactions/review?monthSort=date&monthDir=desc`, { waitUntil: "networkidle" });
 
   const scrollArea = page.getByTestId("monthly-reconciliation-scroll");
+  await page.locator("summary").filter({ hasText: "Đối soát theo tháng" }).click();
   await expect(scrollArea).toBeVisible();
   const rows = scrollArea.locator("a[href*='transactionId=']");
   const rowCount = await rows.count();
