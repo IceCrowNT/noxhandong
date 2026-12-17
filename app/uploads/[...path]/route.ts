@@ -61,7 +61,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    if (["ENOENT", "ENOTDIR", "EISDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+    if (["ENOENT", "ENOTDIR", "EISDIR", "ENAMETOOLONG"].includes((error as NodeJS.ErrnoException).code ?? "")) {
       return new NextResponse("Not Found", { status: 404 });
     }
     console.error("[Upload Route] Lỗi phục vụ file tĩnh:", error);

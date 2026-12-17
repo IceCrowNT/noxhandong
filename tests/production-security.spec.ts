@@ -4,6 +4,17 @@ import { expect, test } from "@playwright/test";
 const origin = new URL(process.env.BASE_URL || "http://127.0.0.1:3000").origin;
 const reportedTag = /PJB7D937|googletagmanager\.com|gtm\.js\?id=/i;
 
+test("unauthenticated admin redirects stay on the public origin", async ({ request }) => {
+  for (const path of ["/admin", "/admin/transactions/review"]) {
+    const response = await request.get(origin + path, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const login = new URL(response.headers().location, origin);
+    expect(login.origin).toBe(origin);
+    expect(login.pathname).toBe("/admin/login");
+    expect(login.searchParams.get("next")).toBe(path);
+  }
+});
+
 for (const path of ["/", "/tra-cuu-phi", "/admin/login"]) {
   test(`production scripts and headers on ${path}`, async ({ page, request }) => {
     const url = origin + path;

@@ -4,7 +4,7 @@ import "dotenv/config";
 import { ADMIN_SESSION_COOKIE, createAdminSessionToken } from "../src/modules/auth/session";
 import { prisma } from "../src/modules/database/prisma";
 
-const baseURL = "http://localhost:3000";
+const baseURL = `http://localhost:${process.env.REVIEW_TEST_PORT || "3000"}`;
 
 async function addAdminSession(page: import("@playwright/test").Page) {
   const account = await prisma.taiKhoanQuanTri.findFirst({

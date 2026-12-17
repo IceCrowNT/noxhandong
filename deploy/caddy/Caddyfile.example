@@ -1,7 +1,10 @@
 noxhandong.vn {
   encode zstd gzip
 
-  reverse_proxy 127.0.0.1:3000
+  reverse_proxy 127.0.0.1:3000 {
+    # Keep Next.js admin redirects on the browser's origin.
+    header_down Location "^https?://(localhost|127[.]0[.]0[.]1):3000(/admin([/?].*)?)$" "$2"
+  }
 
   header {
     X-Content-Type-Options nosniff

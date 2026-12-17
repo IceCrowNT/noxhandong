@@ -323,9 +323,18 @@ export default async function TransactionReviewPage({ searchParams }: ReviewPage
     ];
   }
 
-  if (statusFilter !== "TAT_CA" && statusFilter !== "CAN_XU_LY") {
+  if (statusFilter === "CAN_XU_LY") {
+    where.trang_thai_duyet = { in: ["CHUA_DUYET", "DA_RA_SOAT"] };
+  } else if (statusFilter !== "TAT_CA") {
     where.trang_thai_duyet = statusFilter;
   }
+
+  const reviewInclude = {
+    lo_nhap_du_lieu: { select: { id: true, ten_file: true, thoi_diem_nhap: true } },
+    ung_vien_khop: { orderBy: { thu_hang: "asc" } },
+    phan_bo_giao_dich: { include: { can_ho: { select: { ma_can: true } } } },
+    chung_tu_doi_soat: { orderBy: { id: "desc" }, take: 5 },
+  } as const;
 
   const [summary, transactions, monthlyReconciliation] = await Promise.all([
     prisma.giaoDichNganHang.groupBy({
@@ -341,30 +350,21 @@ export default async function TransactionReviewPage({ searchParams }: ReviewPage
       where,
       orderBy: [{ ngay_giao_dich: "desc" }, { id: "desc" }],
       take: 120,
-      include: {
-        lo_nhap_du_lieu: { select: { id: true, ten_file: true, thoi_diem_nhap: true } },
-        ung_vien_khop: { orderBy: { thu_hang: "asc" } },
-        phan_bo_giao_dich: { include: { can_ho: { select: { ma_can: true } } } },
-        chung_tu_doi_soat: { orderBy: { id: "desc" }, take: 5 },
-      },
+      include: reviewInclude,
     }),
     getMonthlyReconciliation(monthFilter.from, monthFilter.to),
   ]);
 
-  const visibleTransactions =
-    statusFilter === "CAN_XU_LY"
-      ? transactions.filter((transaction) => {
-        const latest = getLatestReview(transaction);
-        return !latest || latest.trang_thai_duyet === "CHUA_DUYET" || latest.trang_thai_duyet === "DA_RA_SOAT";
-      })
-      : transactions;
-
-  const selected =
-    visibleTransactions.find((item) => item.id === selectedId) ||
-    (statusFilter !== "CAN_XU_LY" ? transactions.find((item) => item.id === selectedId) : null) ||
-    visibleTransactions[0] ||
-    (statusFilter !== "CAN_XU_LY" ? transactions[0] : null) ||
-    null;
+  let requested = transactions.find((item) => item.id === selectedId) ?? null;
+  if (!requested && transactions.length === 120 && Number.isInteger(selectedId) && selectedId > 0 && selectedId <= 2147483647) {
+    requested = await prisma.giaoDichNganHang.findFirst({
+      where: { ...where, id: selectedId },
+      include: reviewInclude,
+    });
+    if (requested) transactions.push(requested);
+  }
+  const visibleTransactions = transactions;
+  const selected = requested ?? visibleTransactions[0] ?? null;
 
   const candidateCodes = Array.from(
     new Set(
