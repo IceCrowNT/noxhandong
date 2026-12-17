@@ -1,53 +1,24 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, CalendarDays, FileText, Search } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, FileText, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PUBLIC_LOOKUP_MAX_LENGTH } from "@/src/modules/billing/fee-status";
-import { prisma } from "@/src/modules/database";
+import { getPublicAnnouncements } from "@/src/modules/announcements/public";
 import { formatVietnamDate } from "@/src/modules/shared/utils/date-time";
 import { AnnouncementDialog } from "@/components/resident/announcement-dialog";
+import { PublicBackground } from "@/components/resident/public-background";
 import { ResidentFooter } from "@/components/resident/resident-footer";
 
 export default async function HomePage() {
-  const announcements = await prisma.thongBaoCongKhai.findMany({
-    where: { trang_thai: "CONG_KHAI" },
-    orderBy: [{ ngay_cong_khai: "desc" }, { id: "desc" }],
-    take: 5,
-    select: {
-      id: true,
-      tieu_de: true,
-      mo_ta_ngan: true,
-      duong_dan_file: true,
-      mime_type: true,
-      ngay_cong_khai: true,
-    },
-  });
+  const announcements = await getPublicAnnouncements(5);
 
   return (
     <main className="relative isolate grid min-h-screen grid-rows-[auto_1fr] overflow-hidden bg-[#edf3ef] px-4 pb-8 text-[var(--text)]">
-      <div className="pointer-events-none fixed inset-0 z-0">
-        <Image
-          className="hidden h-full w-full object-cover md:block"
-          src="/images/resident-home-desktop.webp"
-          alt=""
-          aria-hidden="true"
-          fill
-          priority
-        />
-        <Image
-          className="h-full w-full object-cover md:hidden"
-          src="/images/resident-home-mobile.webp"
-          alt=""
-          aria-hidden="true"
-          fill
-          priority
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[rgba(247,250,248,0.58)] via-[rgba(247,250,248,0.78)] to-[rgba(247,250,248,0.95)]" />
-      </div>
+      <PublicBackground />
 
       <header className="relative z-10 mx-auto flex min-h-16 w-full max-w-5xl items-center justify-between border-b border-[var(--line)] py-3">
         <Link className="flex items-center gap-3 text-[var(--accent)]" href="/">
@@ -153,6 +124,14 @@ export default async function HomePage() {
                   </AnnouncementDialog>
                 );
               })}
+            </div>
+            <div className="mt-3 flex justify-end border-t border-[var(--line)] pt-3">
+              <Button asChild variant="outline" size="lg" className="w-full border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent-soft)] sm:w-auto">
+                <Link href="/thong-bao">
+                  Xem tất cả thông báo
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </Button>
             </div>
           </section>
         ) : null}

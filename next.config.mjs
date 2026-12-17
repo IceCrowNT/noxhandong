@@ -16,10 +16,11 @@ const nextConfig = {
       bodySizeLimit: "20mb"
     }
   },
-  webpack: (config, { dev }) => {
-    if (dev) {
-      // Fixes Object.defineProperty error in next 14/15 dev mode with pdfjs-dist
-      config.devtool = 'cheap-module-source-map';
+  webpack: (config, { dev, isServer }) => {
+    if (dev && !isServer) {
+      // PDF.js bundles its own webpack runtime, which conflicts with Next's eval wrapper.
+      const sourceMaps = config.plugins.find(plugin => plugin?.constructor.name === "EvalSourceMapDevToolPlugin");
+      if (sourceMaps) sourceMaps.options.exclude = /[\\/]pdfjs-dist[\\/]/;
     }
     // Fixes module not found canvas error
     config.resolve.alias.canvas = false;
